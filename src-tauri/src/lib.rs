@@ -1052,8 +1052,9 @@ fn delete_game_records_with_progress(conn: &mut Connection, ids: &[i32], discard
 }
 
 #[tauri::command]
-async fn launch_game(game_id: i32, disc_id: Option<i64>, region_id: Option<i32>, launch_screen_id: Option<String>, app: tauri::AppHandle, tracker: tauri::State<'_, PlayTracker>) -> Result<LaunchResult, String> {
+async fn launch_game(game_id: i32, disc_id: Option<i64>, region_id: Option<i32>, launch_screen_id: Option<String>, record_statistics: Option<bool>, app: tauri::AppHandle, tracker: tauri::State<'_, PlayTracker>) -> Result<LaunchResult, String> {
     let active = tracker.reserve(game_id)?;
+    let record = record_statistics.unwrap_or(true);
     tauri::async_runtime::spawn_blocking(move || {
         let conn = get_db_connection().map_err(|e| e.to_string())?;
         let source_id = game_regions::selected(&conn,game_id,region_id)?;
@@ -1065,7 +1066,7 @@ async fn launch_game(game_id: i32, disc_id: Option<i64>, region_id: Option<i32>,
         let direct:bool=conn.query_row("SELECT launch_directly FROM games WHERE id=?1",[source_id],|r|r.get(0)).map_err(|e|e.to_string())?;
         let linux_options=linux_execution::read(&conn,source_id)?.unwrap_or_default();
         let epic_directory = if epic::app_id(&game_path).is_some() { Some(epic::launch_plan(&conn, game_id, &game_path)?.install_directory) } else { None };
-        let (mut result, (mut child, started, diagnostic_log, process_session, error_output)) = launch_game_record_with_region(&conn, game_id, region_id, disc_id, |emu_path, args, working_directory| {
+        let (mut result, (mut child, started, diagnostic_log, process_session, error_output)) = launch_game_with_region(&conn, game_id, region_id, disc_id, record, |emu_path, args, working_directory| {
             launch_actions::run(&actions.before,&action_path,&action_title)?;
             let mut args=args.to_vec();let log=retroarch::diagnostic_log(emu_path,&mut args,game_id);
             let runtime=if cfg!(target_os="linux")&&direct&&steam_id.is_none()&&epic::app_id(&game_path).is_none(){Some(linux_execution::plan(&data_directory().map_err(|e|e.to_string())?,source_id,emu_path,&args,&linux_options)?)}else{None};
@@ -1089,13 +1090,19 @@ async fn launch_game(game_id: i32, disc_id: Option<i64>, region_id: Option<i32>,
             Ok((child, Instant::now(),log,session,errors))
         })?;
         result.stats = game_regions::statistics(&conn,game_id,result.stats)?;
+        let emit_running = move |app: &tauri::AppHandle, running: bool| {
+            let _ = app.emit("unrecorded-game-running", serde_json::json!({
+                "id": game_id, "source_id": source_id, "is_running": running,
+            }));
+        };
+        if !record { emit_running(&app, true); }
         tauri::async_runtime::spawn_blocking(move || {
             let mut active = Some(active);
             let mut diagnostic_sent=false;
             let process_session=std::cell::RefCell::new(process_session);
             let steam_session = std::cell::RefCell::new(steam_id.map(steam::SteamSession::new));
             let epic_session = std::cell::RefCell::new(epic_directory.map(epic::EpicSession::new));
-            if let Err(error) = playtime::monitor_session(&conn, source_id,
+            let monitored = playtime::monitor_session(record.then_some((&conn, source_id)),
                 || {
                     if let Some(session) = steam_session.borrow_mut().as_mut() { let _ = child.try_wait(); Ok(session.poll()) }
                     else if let Some(session) = epic_session.borrow_mut().as_mut() { let _ = child.try_wait(); Ok(session.poll()) }
@@ -1125,13 +1132,19 @@ async fn launch_game(game_id: i32, disc_id: Option<i64>, region_id: Option<i32>,
                     if !stats.is_running { launch_screen::ended(&app,launch_screen_id.as_deref());drop(active.take()); }
                     if let Ok(stats) = game_regions::statistics(&conn,game_id,stats) { let _ = app.emit("play-statistics-updated", stats); }
                 },
-            ) {
+            );
+            if !record {
+                launch_screen::ended(&app, launch_screen_id.as_deref());
+                drop(active.take());
+                emit_running(&app, false);
+            }
+            if let Err(error) = monitored {
                 launch_screen::ended(&app,launch_screen_id.as_deref());
                 drop(active.take());
                 eprintln!("Error al medir el tiempo de juego: {}", error);
                 // Liberar también el estado visual si el proceso ya no se puede supervisar.
                 let mut saved = 0;
-                if let Ok(Some(stats)) = playtime::save_elapsed(&conn, source_id, 0, &mut saved, false) {
+                if record && let Ok(Some(stats)) = playtime::save_elapsed(&conn, source_id, 0, &mut saved, false) {
                     if let Ok(stats) = game_regions::statistics(&conn,game_id,stats) { let _ = app.emit("play-statistics-updated", stats); }
                 }
             } else if let Err(message)=launch_actions::run(&actions.after,&action_path,&action_title) {
@@ -1155,8 +1168,16 @@ fn launch_game_record_with_disc<T>(
 ) -> Result<(LaunchResult, T), String> {
     launch_game_record_with_region(conn,game_id,None,disc_id,spawn)
 }
+#[cfg(test)]
 fn launch_game_record_with_region<T>(
     conn: &Connection, game_id:i32, region_id:Option<i32>, disc_id:Option<i64>,
+    spawn: impl FnOnce(&str, &[String], Option<&Path>) -> Result<T, String>,
+) -> Result<(LaunchResult,T),String> {
+    launch_game_with_region(conn, game_id, region_id, disc_id, true, spawn)
+}
+
+fn launch_game_with_region<T>(
+    conn: &Connection, game_id:i32, region_id:Option<i32>, disc_id:Option<i64>, record: bool,
     spawn: impl FnOnce(&str, &[String], Option<&Path>) -> Result<T, String>,
 ) -> Result<(LaunchResult,T),String> {
     let source_id = game_regions::selected(conn,game_id,region_id)?;
@@ -1167,17 +1188,26 @@ fn launch_game_record_with_region<T>(
         .query_row([source_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
         .map_err(|_| crate::i18n::i18n_format!("msg.4cc7a81c78", game_id))?;
     let (title, platform, rom_path, launch_directly) = game_info;
+    let statistics = |id, path: Option<&str>| {
+        if !record {
+            playtime::current_statistics(conn, id, true)
+        } else if let Some(path) = path {
+            playtime::start_session_path(conn, id, path)
+        } else {
+            playtime::start_session(conn, id)
+        }
+    };
     if launch_directly && disc_id.is_some() { return Err(crate::i18n::text("msg.11fbfacfff").into()); }
     if let Some(id) = steam::app_id(&rom_path) {
         let (executable, args) = steam::launch_plan(conn, game_id, id)?;
         let process = spawn(&executable.to_string_lossy(), &args, executable.parent())?;
-        let stats = playtime::start_session(conn, game_id).map_err(|e| crate::i18n::i18n_format!("msg.1de35aa617", e = e))?;
+        let stats = statistics(game_id, None).map_err(|e| crate::i18n::i18n_format!("msg.1de35aa617", e = e))?;
         return Ok((LaunchResult { message: crate::i18n::i18n_format!("msg.d05295766f", title), stats }, process));
     }
     if epic::app_id(&rom_path).is_some() {
         let plan = epic::launch_plan(conn, game_id, &rom_path)?;
         let process = spawn(&plan.client.to_string_lossy(), &plan.args, plan.client.parent())?;
-        let stats = playtime::start_session(conn, game_id).map_err(|e| crate::i18n::i18n_format!("msg.b701ca1150", e = e))?;
+        let stats = statistics(game_id, None).map_err(|e| crate::i18n::i18n_format!("msg.b701ca1150", e = e))?;
         return Ok((LaunchResult { message: crate::i18n::i18n_format!("msg.03b96fb258", title), stats }, process));
     }
     if launch_directly {
@@ -1185,7 +1215,7 @@ fn launch_game_record_with_region<T>(
         let options = game_execution::read(conn, source_id)?;
         let args = shlex_split(options.arguments.as_deref().unwrap_or("")).into_iter().map(|arg|arg.replace("%ROM%", &rom_path)).collect::<Vec<_>>();
         let process = spawn(&rom_path, &args, Path::new(&rom_path).parent())?;
-        let stats = playtime::start_session(conn, source_id)
+        let stats = statistics(source_id, Some(&rom_path))
             .map_err(|e| crate::i18n::i18n_format!("msg.32e05611f6", e))?;
         return Ok((LaunchResult { message: format!("Ejecutando {}", title), stats }, process));
     }
@@ -1231,7 +1261,7 @@ fn launch_game_record_with_region<T>(
         Path::new(&emu_path).parent()
     } else { None };
     let process = spawn(&emu_path, &raw_args, working_directory)?;
-    let stats = playtime::start_session_path(conn, source_id, &rom_path)
+    let stats = statistics(source_id, Some(&rom_path))
         .map_err(|e| crate::i18n::i18n_format!("msg.32e05611f6", e))?;
     Ok((LaunchResult { message: crate::i18n::i18n_format!("msg.32bb8b5556", title, emu_path), stats }, process))
 }
@@ -2120,6 +2150,17 @@ mod game_edit_tests {
         assert!(launch_game_record_with_region(&conn,1,Some(2),None,|_,_,_|Ok(())).is_err());
         let wrong=discs::read(&conn,1).unwrap()[0].id;
         assert!(launch_game_record_with_region(&conn,1,Some(2),wrong,|_,_,_|Ok(())).is_err());
+        session_history::init(&conn).unwrap();
+        let before = playtime::current_statistics(&conn, 2, false).unwrap();
+        let (unrecorded, ()) = launch_game_with_region(&conn, 1, Some(2), target, false, |_, args, _| {
+            assert_eq!(args, &["--full".to_owned(), usa2.clone()]);
+            Ok(())
+        }).unwrap();
+        assert!(unrecorded.stats.is_running);
+        assert_eq!(unrecorded.stats.session_count, before.session_count);
+        assert_eq!(unrecorded.stats.play_time_seconds, before.play_time_seconds);
+        assert_eq!(unrecorded.stats.last_played, before.last_played);
+        assert_eq!(conn.query_row("SELECT count(*) FROM play_sessions", [], |row| row.get::<_, i32>(0)).unwrap(), 0);
         let (result,())=launch_game_record_with_region(&conn,1,Some(2),target,|_,args,_|{assert_eq!(args,&["--full".to_string(),usa2.clone()]);Ok(())}).unwrap();
         assert_eq!(result.stats.id,2);assert_eq!(result.stats.session_count,4);
         let combined=game_regions::statistics(&conn,1,result.stats).unwrap();assert_eq!(combined.id,1);assert_eq!(combined.session_count,6);

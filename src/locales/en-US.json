@@ -4,6 +4,7 @@
     "name": "English (United States)"
   },
   "messages": {
+    "launch.unrecorded": "Play without recording statistics",
     "tray.closeToTray": "Keep OpenCabinet in the system tray when the window closes",
     "tray.help": "Use the tray icon to reopen the window, launch recent games, control music, or quit OpenCabinet.",
     "tray.show": "Open OpenCabinet",

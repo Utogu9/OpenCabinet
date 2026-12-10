@@ -1651,6 +1651,7 @@ async function deleteLibraryGames(ids) {
 function setupGameContextMenu() {
   const menu = document.getElementById("game-context-menu");
   const play = document.getElementById("context-play-game");
+  const playUnrecorded = document.getElementById("context-play-unrecorded");
   const edit = document.getElementById("context-edit-game");
   const history = document.getElementById("context-session-history");
   const soundtrack=document.getElementById('context-ost');
@@ -1695,6 +1696,7 @@ function setupGameContextMenu() {
     targetId = game.id;
     play.dataset.gameId = String(game.id);
     play.disabled = Boolean(game.is_running);
+    if (playUnrecorded) playUnrecorded.disabled = play.disabled;
     targetIds = [...selectedGameIds];
     targetCard = card;
     const multiple = targetIds.length > 1;document.getElementById("context-ost").classList.toggle("hidden",multiple);
@@ -1702,6 +1704,7 @@ function setupGameContextMenu() {
       emu.platform.toLowerCase() === game.platform.toLowerCase() && (!game.execution?.emulator_id || emu.id === game.execution.emulator_id));
     openEmulator.classList.toggle("hidden", multiple || !emulator);
     play.classList.toggle("hidden", multiple);
+    playUnrecorded?.classList.toggle("hidden", multiple);
     edit.classList.toggle("hidden", multiple);
     statusAction?.classList.toggle("hidden",multiple||!appFeatures);notesAction?.classList.toggle("hidden",multiple||!appFeatures);
     history.classList.toggle('hidden',multiple||!window.OpenCabinetLibraryTools);
@@ -1718,7 +1721,7 @@ function setupGameContextMenu() {
     mergeRegions.classList.toggle("hidden", !canMerge);
     const canMergeRecomp=window.OpenCabinetRegions?.canMergeRecomp?.(mergeCandidates)&&mergeCandidates.every(g=>!g.is_running&&!launchingGames.has(g.id));
     mergeRecomp.classList.toggle('hidden',!canMergeRecomp);
-    items = multiple ? [remove, downloadImages, playlistAction, ...(canMergeDiscs ? [mergeDiscs] : []), ...(canMerge ? [mergeRegions] : []),...(canMergeRecomp?[mergeRecomp]:[])] : [play, edit, soundtrack, playlistAction, ...(appFeatures?[statusAction,notesAction]:[]), ...(window.OpenCabinetLibraryTools?[history]:[]), ...(emulator ? [openEmulator] : []), gameFiles, imageFolder, manualFolder, ...(shortcut?[shortcut]:[]), remove];
+    items = multiple ? [remove, downloadImages, playlistAction, ...(canMergeDiscs ? [mergeDiscs] : []), ...(canMerge ? [mergeRegions] : []),...(canMergeRecomp?[mergeRecomp]:[])] : [play, ...(playUnrecorded ? [playUnrecorded] : []), edit, soundtrack, playlistAction, ...(appFeatures?[statusAction,notesAction]:[]), ...(window.OpenCabinetLibraryTools?[history]:[]), ...(emulator ? [openEmulator] : []), gameFiles, imageFolder, manualFolder, ...(shortcut?[shortcut]:[]), remove];
     document.querySelectorAll(".dropdown-menu.show").forEach((dropdown) => dropdown.classList.remove("show"));
     document.querySelectorAll(".menu-item-dropdown.active").forEach((dropdown) => dropdown.classList.remove("active"));
     menu.classList.remove("hidden");
@@ -1735,6 +1738,11 @@ function setupGameContextMenu() {
     const game = allGames.find((item) => item.id === targetId);
     close(true);
     if (game) launchGame(game.id, game.title);
+  });
+  playUnrecorded?.addEventListener("click", () => {
+    const game = allGames.find(item => item.id === targetId);
+    close(true);
+    if (game) void launchGame(game.id, game.title, { recordStatistics: false });
   });
   history.addEventListener('click',()=>{const id=targetId;close(true);openSessionHistory(id);});
   edit.addEventListener("click", () => {
@@ -2247,7 +2255,11 @@ function applyPlayStatistics(stats) {
     renderPlatformFilters(); applyLibraryFilters();
   }
   const contextPlay = document.getElementById("context-play-game");
-  if (Number(contextPlay.dataset.gameId) === game.id) contextPlay.disabled = Boolean(game.is_running);
+  if (Number(contextPlay.dataset.gameId) === game.id) {
+    contextPlay.disabled = Boolean(game.is_running);
+    const unrecorded = document.getElementById("context-play-unrecorded");
+    if (unrecorded) unrecorded.disabled = contextPlay.disabled;
+  }
   sofaMode?.updateStatistics(game);
   if (trayReady) updateTrayMenu();
 }
@@ -2255,6 +2267,26 @@ function applyPlayStatistics(stats) {
 async function setupPlayStatistics() {
   try {
     const unlisten = await window.__TAURI__.event.listen("play-statistics-updated", ({ payload }) => applyPlayStatistics(payload));
+    const stopUnrecorded = await window.__TAURI__.event.listen("unrecorded-game-running", ({ payload }) => {
+      const game = allGames.find(item => item.id === payload.id);
+      if (!game) return;
+      game.is_running = payload.is_running;
+      if (game.combined_statistics) game.combined_statistics.is_running = payload.is_running;
+      for (const region of game.regions || []) {
+        region.game.is_running = payload.is_running && region.game.id === payload.source_id;
+      }
+      if (selectedGameId === game.id) {
+        updatePlayStatus(game);
+        if (!game.is_running) achievementsPanel?.refresh();
+      }
+      const play = document.getElementById("context-play-game");
+      if (Number(play.dataset.gameId) === game.id) {
+        play.disabled = game.is_running;
+        document.getElementById("context-play-unrecorded").disabled = game.is_running;
+      }
+      sofaMode?.updateStatistics(game);
+    });
+    window.addEventListener("beforeunload", stopUnrecorded, { once: true });
     if(window.OpenCabinetLibraryTools){
       const stop=await window.__TAURI__.event.listen('launch-diagnostic',({payload})=>getLibraryTools()?.diagnostic(payload.message));
       window.addEventListener('beforeunload',stop,{once:true});
@@ -3980,7 +4012,7 @@ function setupGameEditor() {
 }
 
 // --- Lanzamiento de Juegos ---
-async function launchGame(gameId, gameTitle) {
+async function launchGame(gameId, gameTitle, { recordStatistics = true } = {}) {
   const selected = allGames.find((game) => game.id === gameId);
   if (selected?.is_running || launchingGames.has(gameId) || launchPresentation?.active) return;
   launchingGames.add(gameId);
@@ -4012,8 +4044,9 @@ async function launchGame(gameId, gameTitle) {
       .map(game=>({...game,images:displayGameImages(game)}));
     presentationId=await getLaunchPresentation()?.begin({...source,title:source?.title||gameTitle,images:source?displayGameImages(source):[]},discId,artworkAlternatives);
     const result = await invoke("launch_game", { gameId, ...(regionId !== null ? { regionId } : {}), ...(discId !== null ? { discId } : {}),
+      ...(!recordStatistics ? { recordStatistics: false } : {}),
       ...(presentationId?{launchScreenId:presentationId}:{}) });
-    applyPlayStatistics({ ...result, id: gameId });
+    if (recordStatistics) applyPlayStatistics({ ...result, id: gameId });
     showToast(`${result.message}`);
     return result;
   } catch (error) {

@@ -4,6 +4,7 @@
     "name": "Español (Argentina)"
   },
   "messages": {
+    "launch.unrecorded": "Ejecutar sin registrar estadísticas",
     "tray.closeToTray": "Mantener OpenCabinet en la bandeja al cerrar la ventana",
     "tray.help": "Desde el icono de la bandeja podés abrir la ventana, jugar títulos recientes, controlar la música o salir de OpenCabinet.",
     "tray.show": "Abrir OpenCabinet",

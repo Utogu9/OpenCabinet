@@ -77,6 +77,15 @@ fn statistics(row: &rusqlite::Row<'_>, is_running: bool) -> rusqlite::Result<Pla
     })
 }
 
+pub fn current_statistics(conn: &Connection, id: i32, is_running: bool) -> Result<PlayStatistics, String> {
+    conn.query_row(
+        "SELECT id, play_time_seconds, session_count, last_played FROM games WHERE id=?1",
+        [id],
+        |row| statistics(row, is_running),
+    )
+    .map_err(|error| error.to_string())
+}
+
 pub fn start_session(conn: &Connection, id: i32) -> Result<PlayStatistics, String> {
     let path=conn.query_row("SELECT rom_path FROM games WHERE id=?1",[id],|r|r.get::<_,String>(0)).unwrap_or_default();
     start_session_path(conn,id,&path)
@@ -129,8 +138,7 @@ pub fn save_elapsed(
 
 // El reloj y la comprobación del proceso se inyectan para probar el cierre sin esperas reales.
 pub fn monitor_session(
-    conn: &Connection,
-    id: i32,
+    recording: Option<(&Connection, i32)>,
     mut is_running: impl FnMut() -> Result<bool, String>,
     mut elapsed: impl FnMut() -> Duration,
     mut wait: impl FnMut(),
@@ -139,15 +147,17 @@ pub fn monitor_session(
     let mut saved_seconds = 0;
     loop {
         let running = is_running()?;
-        let seconds = elapsed().as_secs().min(i64::MAX as u64) as i64;
-        if !running || seconds.saturating_sub(saved_seconds) >= 5 {
-            match save_elapsed(conn, id, seconds, &mut saved_seconds, running) {
-                Ok(Some(stats)) => on_statistics(stats),
-                Ok(None) => return Ok(()), // El usuario eliminó el registro mientras jugaba.
-                Err(error) if running => {
-                    eprintln!("Se reintentará guardar el tiempo de juego: {}", error)
+        if let Some((conn, id)) = recording {
+            let seconds = elapsed().as_secs().min(i64::MAX as u64) as i64;
+            if !running || seconds.saturating_sub(saved_seconds) >= 5 {
+                match save_elapsed(conn, id, seconds, &mut saved_seconds, running) {
+                    Ok(Some(stats)) => on_statistics(stats),
+                    Ok(None) => return Ok(()), // El usuario eliminó el registro mientras jugaba.
+                    Err(error) if running => {
+                        eprintln!("Se reintentará guardar el tiempo de juego: {}", error)
+                    }
+                    Err(error) => return Err(error),
                 }
-                Err(error) => return Err(error),
             }
         }
         if !running {
@@ -200,14 +210,26 @@ mod tests {
     }
 
     #[test]
+    fn unrecorded_launch_still_waits_for_process_exit() {
+        let tick = Cell::new(0);
+        monitor_session(
+            None,
+            || Ok(tick.get() < 7),
+            || panic!("unrecorded play must not accumulate time"),
+            || tick.set(tick.get() + 1),
+            |_| panic!("unrecorded play must not checkpoint statistics"),
+        ).unwrap();
+        assert_eq!(tick.get(), 7);
+    }
+
+    #[test]
     fn monitor_checkpoints_running_process_and_flushes_remainder_on_exit() {
         let conn = database();
         start_session(&conn, 1).unwrap();
         let tick = Cell::new(0u64);
         let mut updates = Vec::new();
         monitor_session(
-            &conn,
-            1,
+            Some((&conn, 1)),
             || Ok(tick.get() < 7),
             || Duration::from_secs(tick.get()),
             || tick.set(tick.get() + 1),
@@ -233,8 +255,7 @@ mod tests {
         let tick = Cell::new(0u64);
         let mut updates = Vec::new();
         monitor_session(
-            &conn,
-            1,
+            Some((&conn, 1)),
             || Ok(tick.get() < 7),
             || Duration::from_secs(tick.get()),
             || {
@@ -262,8 +283,7 @@ mod tests {
         let started = std::time::Instant::now();
         let mut updates = Vec::new();
         monitor_session(
-            &conn,
-            1,
+            Some((&conn, 1)),
             || {
                 child
                     .try_wait()

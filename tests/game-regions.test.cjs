@@ -137,11 +137,14 @@ test('All shared launch paths select region first, then only its discs, and canc
   context.window.OpenCabinetRegions.chooseRegion=async()=>{calls.push({command:'choose_region'});return regionId;};
   context.window.OpenCabinetDiscs={chooseDisc:async()=>{calls.push({command:'choose_disc'});return discId;}};
   context.seed=group();
-  vm.runInContext('let soundtrackPlayer=null;let allGames=[seed];const launchingGames=new Set();let selectedGameId=1;function updatePlatformStatistics(){}function updatePlayStatus(){}function showToast(){}function applyPlayStatistics(){}',context);
+  vm.runInContext('let soundtrackPlayer=null;let allGames=[seed];const launchingGames=new Set();let selectedGameId=1;let statisticsUpdates=0;function updatePlatformStatistics(){}function updatePlayStatus(){}function showToast(){}function applyPlayStatistics(){statisticsUpdates++;}',context);
   const main=fs.readFileSync('src/main.js','utf8');vm.runInContext(main.slice(main.indexOf('async function launchGame('),main.indexOf('async function loadEmulators()')),context);
   await vm.runInContext('launchGame(1,"Game")',context);
   assert.deepEqual(calls.map(call=>call.command),['choose_region','get_game_discs','choose_disc','launch_game']);
   assert.equal(calls[1].args.id,2);assert.equal(calls[3].args.gameId,1);assert.equal(calls[3].args.regionId,2);assert.equal(calls[3].args.discId,22);
+  calls.length=0;await vm.runInContext('launchGame(1,"Game",{recordStatistics:false})',context);
+  assert.deepEqual({...calls.at(-1).args},{gameId:1,regionId:2,discId:22,recordStatistics:false});
+  assert.equal(vm.runInContext('statisticsUpdates',context),1,'an unrecorded launch leaves the displayed statistics intact');
   calls.length=0;regionId=1;await vm.runInContext('launchGame(1,"Game")',context);assert.deepEqual(calls.map(call=>call.command),['choose_region','launch_game']);
   calls.length=0;regionId=null;await vm.runInContext('launchGame(1,"Game")',context);assert.deepEqual(calls.map(call=>call.command),['choose_region']);
   calls.length=0;regionId=2;discId=null;await vm.runInContext('launchGame(1,"Game")',context);assert.ok(!calls.some(call=>call.command==='launch_game'));
