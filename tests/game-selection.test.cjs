@@ -45,7 +45,7 @@ function library(options = {}) {
     getBoundingClientRect() { return { left: 100, top: 100 }; }
     focus() { document.activeElement = this; this.handlers.focus?.(); }
     scrollIntoView() {}
-    contains(target) { return target === this; }
+    contains(target) { return target === this || this.children.some(child => child.contains(target)); }
   }
   const get = (id) => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -57,6 +57,13 @@ function library(options = {}) {
     querySelectorAll: (selector) => selector === ".game-card" ? get("games-grid").children : [],
     addEventListener: (name, handler) => { documentHandlers[name] = handler; },
   };
+  for (const [panel, children] of [
+    ["context-folder-menu", ["context-open-game-files", "context-open-images", "context-open-manuals"]],
+    ["context-activity-menu", ["context-game-status", "context-game-notes", "context-session-history"]],
+  ]) {
+    get(panel).classList.add("hidden");
+    get(panel).append(...children.map(get));
+  }
   const calls = [];
   const confirmations = [];
   let confirmed = true;
@@ -579,6 +586,35 @@ test("Media folder menu actions target the clicked game and are hidden for multi
   app.click(4, { ctrlKey: true }); app.rightClick(4);
   assert.equal(app.get("context-open-folders").classList.contains("hidden"), true);
   assert.equal(app.get("context-folder-menu").classList.contains("hidden"), true);
+});
+
+test("Activity shares submenu navigation and keeps the clicked game's actions", async () => {
+  const app = library();
+  app.evaluate(`
+    let activityAction;
+    appFeatures = { editPersonal(game, field) { activityAction = [game.id, field]; } };
+    window.OpenCabinetLibraryTools = { create: () => ({ history(game) { activityAction = [game.id, "history"]; } }) };
+  `);
+  const trigger = app.get("context-open-activity");
+  const activity = app.get("context-activity-menu");
+  app.rightClick(3);
+  app.get("context-open-folders").handlers.click();
+  trigger.focus();
+  app.menuKey("ArrowRight");
+  assert.equal(app.get("context-folder-menu").classList.contains("hidden"), true);
+  assert.equal(activity.classList.contains("hidden"), false);
+  app.menuKey("ArrowDown");
+  assert.equal(app.evaluate('document.activeElement === document.getElementById("context-game-notes")'), true);
+  app.get("context-game-notes").handlers.click();
+  assert.deepEqual(Array.from(app.evaluate("activityAction")), [3, "notes"]);
+  assert.equal(activity.classList.contains("hidden"), true);
+  app.rightClick(2);
+  trigger.handlers.click();
+  app.get("context-session-history").handlers.click();
+  assert.deepEqual(Array.from(app.evaluate("activityAction")), [2, "history"]);
+  app.click(3, { ctrlKey: true });
+  app.rightClick(3);
+  assert.equal(trigger.classList.contains("hidden"), true);
 });
 
 test("Sidebar deletion targets only the displayed game, and cancellation or failure keeps it", async () => {

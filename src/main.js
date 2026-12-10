@@ -1693,8 +1693,11 @@ function setupGameContextMenu() {
   const manualFolder = document.getElementById("context-open-manuals");
   const gameFiles = document.getElementById("context-open-game-files");
   const folderTrigger = document.getElementById("context-open-folders");
-  const folderMenu = document.getElementById("context-folder-menu");
-  const folderItems = [gameFiles, imageFolder, manualFolder];
+  const activityTrigger = document.getElementById("context-open-activity");
+  const submenus = [
+    { trigger: folderTrigger, panel: document.getElementById("context-folder-menu"), items: [gameFiles, imageFolder, manualFolder] },
+    { trigger: activityTrigger, panel: document.getElementById("context-activity-menu"), items: [statusAction, notesAction, history] },
+  ];
   const shortcut=document.getElementById('context-create-shortcut');
   shortcut?.addEventListener('click',()=>{const game=allGames.find(game=>game.id===targetId);close(true);if(game)void gameShortcuts?.save(game);});
   let items = [play, edit];
@@ -1702,37 +1705,50 @@ function setupGameContextMenu() {
   let targetIds = [];
   let targetCard = null;
 
-  function closeFolders(restoreFocus = false) {
-    folderMenu.classList.add("hidden");
-    folderTrigger.setAttribute("aria-expanded", "false");
-    if (restoreFocus) folderTrigger.focus({ preventScroll: true });
+  let activeSubmenu = null;
+  const enabledItems = list => list.filter(item => item && !item.disabled && !item.classList.contains("hidden"));
+
+  function closeSubmenu(restoreFocus = false) {
+    if (!activeSubmenu) return;
+    const { panel, trigger } = activeSubmenu;
+    activeSubmenu = null;
+    panel.classList.add("hidden");
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) trigger.focus({ preventScroll: true });
   }
 
-  function openFolders(focus = false) {
-    if (menu.classList.contains("hidden") || folderTrigger.classList.contains("hidden")) return;
-    folderMenu.classList.remove("hidden");
+  function openSubmenu(submenu, focus = false) {
+    const { panel, trigger, items } = submenu;
+    if (menu.classList.contains("hidden") || trigger.classList.contains("hidden")) return;
+    if (activeSubmenu !== submenu) closeSubmenu(activeSubmenu?.panel.contains(document.activeElement));
+    activeSubmenu = submenu;
+    panel.classList.remove("hidden");
     const parent = menu.getBoundingClientRect();
-    const trigger = folderTrigger.getBoundingClientRect();
-    const width = folderMenu.offsetWidth;
+    const anchor = trigger.getBoundingClientRect();
+    const width = panel.offsetWidth;
     const leftSide = parent.right + width > window.innerWidth - 8 && parent.left > window.innerWidth - parent.right;
     const x = leftSide ? parent.left - width : parent.right;
-    folderMenu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
-    folderMenu.style.top = `${Math.max(8, Math.min(trigger.top, window.innerHeight - folderMenu.offsetHeight - 8))}px`;
-    folderTrigger.classList.toggle("opens-left", leftSide);
-    folderTrigger.setAttribute("aria-expanded", "true");
-    if (focus) folderItems[0].focus({ preventScroll: true });
+    panel.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
+    panel.style.top = `${Math.max(8, Math.min(anchor.top, window.innerHeight - panel.offsetHeight - 8))}px`;
+    trigger.classList.toggle("opens-left", leftSide);
+    trigger.setAttribute("aria-expanded", "true");
+    if (focus) enabledItems(items)[0]?.focus({ preventScroll: true });
   }
 
-  folderTrigger.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") openFolders(); });
-  folderTrigger.addEventListener("click", () => openFolders(true));
+  for (const submenu of submenus) {
+    submenu.trigger.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") openSubmenu(submenu); });
+    submenu.trigger.addEventListener("click", () => openSubmenu(submenu, true));
+  }
   menu.addEventListener("pointerover", event => {
     const item = event.target.closest(".dropdown-item");
-    if (item && item !== folderTrigger) closeFolders(folderMenu.contains(document.activeElement));
+    if (activeSubmenu && item && !submenus.some(submenu => submenu.trigger === item)) {
+      closeSubmenu(activeSubmenu.panel.contains(document.activeElement));
+    }
   });
 
   function close(restoreFocus = false) {
     const card = targetCard;
-    closeFolders();
+    closeSubmenu();
     menu.classList.add("hidden");
     targetId = null;
     targetIds = [];
@@ -1763,6 +1779,8 @@ function setupGameContextMenu() {
     edit.classList.toggle("hidden", multiple);
     statusAction?.classList.toggle("hidden",multiple||!appFeatures);notesAction?.classList.toggle("hidden",multiple||!appFeatures);
     history.classList.toggle('hidden',multiple||!window.OpenCabinetLibraryTools);
+    const hasActivity = !!appFeatures || !!window.OpenCabinetLibraryTools;
+    activityTrigger.classList.toggle("hidden", multiple || !hasActivity);
     remove.classList.remove("hidden");
     downloadImages.classList.toggle("hidden", !multiple);
     folderTrigger.classList.toggle("hidden", multiple);
@@ -1774,7 +1792,9 @@ function setupGameContextMenu() {
     mergeRegions.classList.toggle("hidden", !canMerge);
     const canMergeRecomp=window.OpenCabinetRegions?.canMergeRecomp?.(mergeCandidates)&&mergeCandidates.every(g=>!g.is_running&&!launchingGames.has(g.id));
     mergeRecomp.classList.toggle('hidden',!canMergeRecomp);
-    items = multiple ? [remove, downloadImages, playlistAction, ...(canMergeDiscs ? [mergeDiscs] : []), ...(canMerge ? [mergeRegions] : []),...(canMergeRecomp?[mergeRecomp]:[])] : [play, ...(playUnrecorded ? [playUnrecorded] : []), edit, soundtrack, playlistAction, ...(appFeatures?[statusAction,notesAction]:[]), ...(window.OpenCabinetLibraryTools?[history]:[]), ...(emulator ? [openEmulator] : []), folderTrigger, ...(shortcut?[shortcut]:[]), remove];
+    items = multiple
+      ? [remove, downloadImages, playlistAction, ...(canMergeDiscs ? [mergeDiscs] : []), ...(canMerge ? [mergeRegions] : []), ...(canMergeRecomp ? [mergeRecomp] : [])]
+      : [play, playUnrecorded, edit, soundtrack, playlistAction, activityTrigger, openEmulator, folderTrigger, shortcut, remove].filter(item => item && !item.classList.contains("hidden"));
     document.querySelectorAll(".dropdown-menu.show").forEach((dropdown) => dropdown.classList.remove("show"));
     document.querySelectorAll(".menu-item-dropdown.active").forEach((dropdown) => dropdown.classList.remove("active"));
     menu.classList.remove("hidden");
@@ -1870,18 +1890,18 @@ function setupGameContextMenu() {
     if (selectedGameId !== null) return deleteLibraryGames([selectedGameId]);
   });
   document.addEventListener("pointerdown", (event) => {
-    if (!menu.contains(event.target) && !folderMenu.contains(event.target)) close();
+    if (!menu.contains(event.target) && !activeSubmenu?.panel.contains(event.target)) close();
   }, { capture: true });
   document.addEventListener("keydown", (event) => {
     if (menu.classList.contains("hidden")) return;
-    const inFolders = folderMenu.contains(document.activeElement);
-    const foldersOpen = !folderMenu.classList.contains("hidden");
-    if (event.key === "ArrowRight" && document.activeElement === folderTrigger) {
+    const inSubmenu = activeSubmenu?.panel.contains(document.activeElement);
+    const selectedSubmenu = submenus.find(submenu => submenu.trigger === document.activeElement);
+    if (event.key === "ArrowRight" && selectedSubmenu) {
       event.preventDefault();
-      openFolders(true);
-    } else if (foldersOpen && (event.key === "Escape" || (event.key === "ArrowLeft" && inFolders))) {
+      openSubmenu(selectedSubmenu, true);
+    } else if (activeSubmenu && (event.key === "Escape" || (event.key === "ArrowLeft" && inSubmenu))) {
       event.preventDefault();
-      closeFolders(true);
+      closeSubmenu(true);
     } else if (event.key === "Escape") {
       event.preventDefault();
       close(true);
@@ -1889,8 +1909,8 @@ function setupGameContextMenu() {
       close(true);
     } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
-      if (foldersOpen && !inFolders) closeFolders();
-      const enabled = (inFolders ? folderItems : items).filter(item => !item.disabled);
+      if (activeSubmenu && !inSubmenu) closeSubmenu();
+      const enabled = enabledItems(inSubmenu ? activeSubmenu.items : items);
       const current = enabled.indexOf(document.activeElement);
       const next = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1
         : (current + (event.key === "ArrowUp" ? -1 : 1) + enabled.length) % enabled.length;
@@ -1898,8 +1918,8 @@ function setupGameContextMenu() {
     }
   });
   document.addEventListener("scroll", (event) => {
-    if (!menu.contains(event.target) && !folderMenu.contains(event.target)) close();
-    else if (event.target === menu) closeFolders(folderMenu.contains(document.activeElement));
+    if (!menu.contains(event.target) && !activeSubmenu?.panel.contains(event.target)) close();
+    else if (event.target === menu) closeSubmenu(activeSubmenu?.panel.contains(document.activeElement));
   }, { capture: true });
   window.addEventListener("resize", () => close());
   window.addEventListener("blur", () => close());

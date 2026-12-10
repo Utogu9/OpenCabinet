@@ -5,6 +5,7 @@
   },
   "messages": {
     "library.openFolders": "Open…",
+    "library.activity": "Activity",
     "sofa.sounds.enabled": "Couch Mode navigation sounds",
     "sofa.sounds.volume": "Navigation sound volume",
     "launch.unrecorded": "Play without recording statistics",
