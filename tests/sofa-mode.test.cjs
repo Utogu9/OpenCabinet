@@ -1,6 +1,48 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {carousel,platformsFor,createPadInput,rightStick,wrap}=vm.runInThisContext('(function(module){'+fs.readFileSync('src/sofa-mode.js','utf8')+';return module.exports;})({exports:{}})');
 
+test('Navigation sounds respect volume and mute, cap bursts, and free the audio context on exit', () => {
+  const context = vm.createContext({});
+  vm.runInContext(fs.readFileSync('src/sofa-sounds.js','utf8'), context);
+  const { create, normalize } = context.OpenCabinetSofaSounds;
+  const notes = [], levels = [], timers = [];
+  let audio, settings = { enabled: true, volume: 25 };
+  class AudioContext {
+    state = 'running';
+    currentTime = 1;
+    constructor() { audio = this; }
+    createOscillator() {
+      return { frequency: {}, connect: node => node, start() { notes.push(this.frequency.value); }, stop() {} };
+    }
+    createGain() {
+      return { connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime: value => { if (value) levels.push(value); } } };
+    }
+    async close() { this.state = 'closed'; }
+  }
+  const sounds = create({ AudioContext, setTimeout: callback => timers.push(callback) }, () => settings);
+  assert.equal(normalize({ volume: 300 }).volume, 100);
+  sounds.play('move');
+  assert.equal(notes.length, 0);
+  sounds.unlock();
+  sounds.play('move');
+  sounds.play('move');
+  assert.deepEqual(notes, [540]);
+  audio.currentTime += .15;
+  settings.volume = 50;
+  sounds.play('move');
+  assert.equal(levels[1], levels[0] * 2);
+  settings.enabled = false;
+  sounds.play('accept');
+  assert.equal(notes.length, 2);
+  settings.enabled = true;
+  sounds.play('accept');
+  sounds.play('back');
+  assert.deepEqual(notes.slice(2), [520, 740, 540, 370]);
+  sounds.close();
+  timers[0]();
+  assert.equal(audio.state, 'closed');
+});
+
 test('The carousel keeps unique covers or nine preloaded boxes, wrapping around either end',()=>{
   for(const count of [0,1,2,3,6,7,8,400,2000]){
     const games=Array.from({length:count},(_,id)=>({id}));

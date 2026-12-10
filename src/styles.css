@@ -3134,6 +3134,9 @@ html[data-i18n-pending] body { visibility: hidden; }
 #game-edit-panel-posters > .help-text { margin:12px 0 0; line-height:1.45; }
 
 .controller-settings {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;}
+.controller-sound-settings { margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color); }
+.controller-sound-settings .form-group { margin:12px 0 0; max-width:320px; }
+.controller-sound-settings output { margin-left:6px; color:var(--text-muted); }
 .user-profile-row {display:flex;align-items:center;gap:8px;margin:12px 0;flex-wrap:wrap;}
 .user-profile-row input {flex:1;min-width:140px;}
 .user-profile-row button {flex:none;}

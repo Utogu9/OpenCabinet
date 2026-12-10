@@ -149,7 +149,7 @@ let manualCoverCache = null;
 const isJewelManualGame = game => !!window.OpenCabinet3D?.jewelFamily(game?.platform);
 const pauseManualPrefetchForScroll=()=>manualCoverCache?.pauseForScroll();
 const PREFERENCES_KEY = "opencabinet.preferences";
-const DEFAULT_PREFERENCES = { autoplayOST:false, language: globalThis.OpenCabinetI18n.defaultLocale, maxCachedCovers: 400, cacheMode: "disk", cacheDirectory: "", startMaximized: true, closeToTray: false, coversOnly: false, timeFormat: "24h", releaseDateFormat: "DD-MM-YYYY", autoUpdateCatalog: true, defaultRegion: "North America", combineRegionStatistics: true, useCatalogTitles: true, useSerialMatching: true, launchScreen:globalThis.OpenCabinetLaunchScreen?.defaults, couchControls:globalThis.OpenCabinetController?.defaults };
+const DEFAULT_PREFERENCES = { autoplayOST:false, language: globalThis.OpenCabinetI18n.defaultLocale, maxCachedCovers: 400, cacheMode: "disk", cacheDirectory: "", startMaximized: true, closeToTray: false, coversOnly: false, timeFormat: "24h", releaseDateFormat: "DD-MM-YYYY", autoUpdateCatalog: true, defaultRegion: "North America", combineRegionStatistics: true, useCatalogTitles: true, useSerialMatching: true, launchScreen:globalThis.OpenCabinetLaunchScreen?.defaults, couchControls:globalThis.OpenCabinetController?.defaults, couchSounds:globalThis.OpenCabinetSofaSounds?.defaults };
 
 function canonicalImportRegion(value) {
   const aliases={u:'North America',us:'North America',usa:'North America','north america':'North America',e:'Europe',eu:'Europe',eur:'Europe',europe:'Europe',european:'Europe',pal:'Europe',j:'Japan',jp:'Japan',jpn:'Japan',jap:'Japan',japan:'Japan',w:'World',world:'World',worldwide:'World',all:'World',asia:'Asia',as:'Asia',korea:'Korea',kr:'Korea',kor:'Korea',australia:'Australia',au:'Australia',aus:'Australia',brazil:'Brazil',br:'Brazil',spain:'Spain',france:'France',germany:'Germany',italy:'Italy'};
@@ -196,6 +196,7 @@ function readPreferences() {
       useSerialMatching: typeof saved?.useSerialMatching === "boolean" ? saved.useSerialMatching : true,
       launchScreen:globalThis.OpenCabinetLaunchScreen?.normalize(saved?.launchScreen),
       couchControls:globalThis.OpenCabinetController?.normalize(saved?.couchControls),
+      couchSounds:globalThis.OpenCabinetSofaSounds?.normalize(saved?.couchSounds),
     };
   } catch { /* Use defaults if preferences are missing or unreadable. */ }
   return { ...DEFAULT_PREFERENCES };
@@ -227,6 +228,21 @@ function setupPreferences() {
   const launchScreenEditor=globalThis.OpenCabinetLaunchScreen?.editor(document);
   const autoplayOST=document.getElementById("preference-autoplay-ost");
   const controllerEditor=globalThis.OpenCabinetController?.editor(document.getElementById('controller-settings'),document);
+  const couchSoundsEnabled = document.getElementById('preference-couch-sounds');
+  const couchSoundVolume = document.getElementById('preference-couch-sound-volume');
+  const couchSoundValue = document.getElementById('couch-sound-volume-value');
+  const soundSettings = globalThis.OpenCabinetSofaSounds;
+  function readCouchSounds() {
+    return soundSettings?.normalize({ enabled: couchSoundsEnabled.checked, volume: Number(couchSoundVolume.value) });
+  }
+  function loadCouchSounds(settings) {
+    if (!soundSettings) return;
+    const { enabled, volume } = soundSettings.normalize(settings);
+    couchSoundsEnabled.checked = enabled;
+    couchSoundVolume.value = String(volume);
+  }
+  couchSoundsEnabled.addEventListener('change', update);
+  couchSoundVolume.addEventListener('input', update);
   let profilesPanel=null;
   const directory = document.getElementById("preference-data-directory");
   const browse = document.getElementById("btn-browse-data-directory");
@@ -337,6 +353,9 @@ function setupPreferences() {
     closeToTray.disabled = startMaximized.disabled = coversOnly.disabled = busy;
     launchScreenEditor?.sync(busy);
     controllerEditor?.sync(busy);
+    couchSoundsEnabled.disabled = busy;
+    couchSoundVolume.disabled = busy || !couchSoundsEnabled.checked;
+    couchSoundValue.textContent = new Intl.NumberFormat(globalThis.OpenCabinetI18n.locale, { style: 'percent' }).format(Number(couchSoundVolume.value) / 100);
     timeFormat.disabled = busy;
     releaseDateFormat.disabled=autoUpdateCatalog.disabled=defaultRegion.disabled=restoreDefaults.disabled=busy;
     document.getElementById("btn-close-preferences").disabled = busy;
@@ -390,6 +409,7 @@ function setupPreferences() {
     defaultRegion.value=preferences.defaultRegion;
     launchScreenEditor?.load(preferences.launchScreen);
     controllerEditor?.load(preferences.couchControls);
+    loadCouchSounds(preferences.couchSounds);
     error.classList.add("hidden");
     location = null;
     draftDirectory = "";
@@ -451,7 +471,7 @@ function setupPreferences() {
   metadataReset.addEventListener('click',()=>{if(!saving&&!choosing){draftCatalog=null;update();}});
   cacheReset.addEventListener("click", () => { draftCacheDirectory = ""; update(); });
   const resetKeys={startup:['language','startMaximized','closeToTray'],library:['coversOnly','combineRegionStatistics','timeFormat','releaseDateFormat','autoplayOST'],
-    launch:['launchScreen'],controller:['couchControls'],metadata:['useCatalogTitles','useSerialMatching','autoUpdateCatalog','defaultRegion'],
+    launch:['launchScreen'],controller:['couchControls','couchSounds'],metadata:['useCatalogTitles','useSerialMatching','autoUpdateCatalog','defaultRegion'],
     data:['maxCachedCovers','cacheMode','cacheDirectory']};
   const sectionTitles={startup:'msg.58fcc9468f',library:'msg.c9169c12cb',launch:'launchScreen.title',controller:'controller.title',metadata:'source.title',
     data:'msg.cf6371762e',backups:'backup.title',themes:'themes.title','theme-editor':'themes.editor',profiles:'profiles.title',achievements:'ra.service',storage:'maintenance.storage'};
@@ -462,6 +482,7 @@ function setupPreferences() {
     for(const key of keys){
       if(key==='launchScreen')launchScreenEditor?.load(DEFAULT_PREFERENCES.launchScreen);
       else if(key==='couchControls')controllerEditor?.load(DEFAULT_PREFERENCES.couchControls);
+      else if(key==='couchSounds')loadCouchSounds(DEFAULT_PREFERENCES.couchSounds);
       else if(key==='cacheDirectory')draftCacheDirectory=DEFAULT_PREFERENCES.cacheDirectory;
       else if(typeof DEFAULT_PREFERENCES[key]==='boolean')fields[key].checked=DEFAULT_PREFERENCES[key];
       else fields[key].value=String(DEFAULT_PREFERENCES[key]);
@@ -515,7 +536,8 @@ function setupPreferences() {
       startMaximized:startMaximized.checked,closeToTray:closeToTray.checked,coversOnly:coversOnly.checked,timeFormat:timeFormat.value,releaseDateFormat:releaseDateFormat.value,
       autoUpdateCatalog:autoUpdateCatalog.checked,defaultRegion:canonicalImportRegion(defaultRegion.value)||DEFAULT_PREFERENCES.defaultRegion,
       combineRegionStatistics:combineRegions.checked,useCatalogTitles:catalogTitles.checked,useSerialMatching:serialMatching.checked,
-      launchScreen:launchScreenEditor?.read()||preferences.launchScreen,couchControls:controllerEditor?.read()||preferences.couchControls};
+      launchScreen:launchScreenEditor?.read()||preferences.launchScreen,couchControls:controllerEditor?.read()||preferences.couchControls,
+      couchSounds:readCouchSounds()};
     const next=scoped?{...preferences,...Object.fromEntries(resetKeys[resetScope].map(key=>[key,DEFAULT_PREFERENCES[key]]))}:draft;
     const value=next.maxCachedCovers;
     if (!validCoverLimit(value)) {
@@ -632,6 +654,7 @@ function setupPreferences() {
       || serialMatching.checked !== preferences.useSerialMatching
       || launchScreenEditor?.changed(preferences.launchScreen)
       || controllerEditor?.changed(preferences.couchControls)
+      || JSON.stringify(readCouchSounds()) !== JSON.stringify(preferences.couchSounds)
       || (selection && selection.action !== (location.pending_action || "move"))) {
       showError(globalThis.OpenCabinetI18n.t("msg.39ef2ccc28"));
       return;
@@ -6398,6 +6421,7 @@ function setupSofaMode() {
     document, window,
     games: () => allGames, platforms: () => allPlatforms,
     getControls:()=>preferences.couchControls,
+    getSounds:()=>preferences.couchSounds,
     onSelection:game=>getSoundtracks()?.select(game),
     getPlaylists:()=>libraryPlay?.lists||[],
     hasManual:game=>manualCoverCache?.hasManuals(game.id),
@@ -6493,7 +6517,7 @@ function setupActionSearch() {
       for (const section of ['startup','library','launch','controller','achievements','themes','metadata','data','storage','backups']) {
         const tab = document.getElementById(`preferences-tab-${section}`);
         if (tab) entries.push({ id: `preferences:${section}`, title: label(tab), detail: label(document.getElementById('btn-open-preferences')),
-          keywords: t(`actions.keywords.${section}`), icon: 'settings', kind: 'action', run: () => {
+        keywords: t(`actions.keywords.${section}`), icon: 'settings', kind: 'action', run: () => {
             document.getElementById('btn-open-preferences').click(); tab.click(); tab.focus();
           } });
       }

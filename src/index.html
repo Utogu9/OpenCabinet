@@ -1291,7 +1291,18 @@
           </label>
           <p class="preference-help" id="preference-tray-help" data-i18n="tray.help"></p>
         </section>
-        <section id="preferences-panel-controller" class="preferences-section hidden" role="tabpanel" aria-labelledby="preferences-tab-controller"><h3 data-i18n="controller.title"></h3><p class="preference-help" data-i18n="controller.help"></p><div id="controller-settings" class="controller-settings"></div></section>
+        <section id="preferences-panel-controller" class="preferences-section hidden" role="tabpanel" aria-labelledby="preferences-tab-controller">
+          <h3 data-i18n="controller.title"></h3>
+          <p class="preference-help" data-i18n="controller.help"></p>
+          <div id="controller-settings" class="controller-settings"></div>
+          <div class="controller-sound-settings">
+            <label class="preference-toggle"><input id="preference-couch-sounds" type="checkbox"><span data-i18n="sofa.sounds.enabled"></span></label>
+            <div class="form-group">
+              <label for="preference-couch-sound-volume"><span data-i18n="sofa.sounds.volume"></span> <output id="couch-sound-volume-value" for="preference-couch-sound-volume"></output></label>
+              <input id="preference-couch-sound-volume" type="range" min="0" max="100" value="25">
+            </div>
+          </div>
+        </section>
         <section id="preferences-panel-profiles" class="preferences-section hidden" role="tabpanel" aria-labelledby="preferences-tab-profiles"><h3 data-i18n="profiles.title"></h3><p class="preference-help" data-i18n="profiles.help"></p><div id="user-profiles"></div></section>
         <section id="preferences-panel-achievements" class="preferences-section hidden" role="tabpanel" aria-labelledby="preferences-tab-achievements"><h3 data-i18n="ra.service"></h3><p class="preference-help" data-i18n="ra.help"></p><div id="ra-settings"></div></section>
         <section id="preferences-panel-launch" class="preferences-section hidden" role="tabpanel" aria-labelledby="preferences-tab-launch">
@@ -1691,6 +1702,7 @@
     <script src="keyboard-navigation.js"></script>
     <script src="action-search.js"></script>
     <script src="platform-runtime.js"></script>
+    <script src="sofa-sounds.js"></script>
     <script src="sofa-mode.js"></script>
     <script type="module" src="main.js"></script>
   </body>

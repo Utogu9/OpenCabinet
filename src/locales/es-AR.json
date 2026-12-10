@@ -4,6 +4,8 @@
     "name": "Español (Argentina)"
   },
   "messages": {
+    "sofa.sounds.enabled": "Sonidos de navegación en modo sofá",
+    "sofa.sounds.volume": "Volumen de navegación",
     "launch.unrecorded": "Ejecutar sin registrar estadísticas",
     "tray.closeToTray": "Mantener OpenCabinet en la bandeja al cerrar la ventana",
     "tray.help": "Desde el icono de la bandeja podés abrir la ventana, jugar títulos recientes, controlar la música o salir de OpenCabinet.",
@@ -27,7 +29,7 @@
     "actions.keywords.startup": "idioma inicio ventana",
     "actions.keywords.library": "biblioteca fechas estadísticas tiempo soundtrack música",
     "actions.keywords.launch": "pantalla carga inicio juego",
-    "actions.keywords.controller": "joystick mando controles sofá",
+    "actions.keywords.controller": "joystick mando controles sofá navegación sonidos volumen",
     "actions.keywords.achievements": "retroachievements logros cuenta",
     "actions.keywords.themes": "apariencia temas colores distribución",
     "actions.keywords.metadata": "catálogo metadatos serial región importar",

@@ -4,6 +4,8 @@
     "name": "English (United States)"
   },
   "messages": {
+    "sofa.sounds.enabled": "Couch Mode navigation sounds",
+    "sofa.sounds.volume": "Navigation sound volume",
     "launch.unrecorded": "Play without recording statistics",
     "tray.closeToTray": "Keep OpenCabinet in the system tray when the window closes",
     "tray.help": "Use the tray icon to reopen the window, launch recent games, control music, or quit OpenCabinet.",
@@ -27,7 +29,7 @@
     "actions.keywords.startup": "language startup window",
     "actions.keywords.library": "library dates statistics time soundtrack",
     "actions.keywords.launch": "loading screen game startup",
-    "actions.keywords.controller": "controller gamepad controls couch",
+    "actions.keywords.controller": "controller gamepad controls couch navigation sound volume",
     "actions.keywords.achievements": "retroachievements achievements account",
     "actions.keywords.themes": "appearance themes colors layout",
     "actions.keywords.metadata": "catalog metadata serial region import",

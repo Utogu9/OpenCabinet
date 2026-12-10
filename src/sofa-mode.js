@@ -80,6 +80,7 @@
 
   function create(options) {
     const { document, window } = options;
+    const sounds = root.OpenCabinetSofaSounds?.create(window, () => options.getSounds?.());
     const t = (key, ...values) => root.OpenCabinetI18n.t(key, ...values);
     function element(tag, className, text) {
       const node = document.createElement(tag); if (className) node.className = className;
@@ -614,6 +615,7 @@
     }
     function chooseGame(id, focus = false) {
       if (!games.some(game => game.id === id)) return;
+      if (id !== gameId) sounds?.play('move');
       options.onNavigate?.();
       closeBoxMenu();closeManual();
       gameId = id; remembered.set(platformName, id); zone = 'games';
@@ -633,6 +635,7 @@
         if (focus) focusCurrent();
         return;
       }
+      sounds?.play('move');
       if (gameId !== null) remembered.set(platformName, gameId);
       const previous = platformNodes.get(platformName);
       previous?.setAttribute('aria-pressed', 'false'); if (previous) previous.tabIndex = -1;
@@ -663,6 +666,7 @@
       chooseGame((other.length ? other : games)[Math.floor(Math.random() * (other.length || games.length))].id, true);
     }
     function changeView() {
+      sounds?.play('accept');
       closeBoxMenu();closeManual();
       boxMode = !boxMode; view.textContent = t(boxMode ? 'sofa.coverView' : 'sofa.boxView');
       view.setAttribute('aria-pressed', String(boxMode));
@@ -676,6 +680,7 @@
     }
     async function launch() {
       const game = selected(); if (!active || !game || busy || game.is_running || play.disabled) return;
+      sounds?.play('accept');
       busy = true; watchedGame = game.id; wasRunning = false; status();
       try {
         const result = await options.launch(game);
@@ -791,16 +796,24 @@
       if(name==='openBox'){toggleBox();return;}
       if(name==='manual'){if(boxMode)cardNodes.get(gameId)?._viewer?.readManual?.();return;}
       if (name === 'exit') { close(); return; }
-      if (name === 'back') { if (zone === 'games') { zone = 'platforms'; focusCurrent(); } else close(); return; }
+      if (name === 'back') {
+        if (zone === 'games') { sounds?.play('back'); zone = 'platforms'; focusCurrent(); }
+        else close();
+        return;
+      }
       if (name === 'previousPlatform' || name === 'nextPlatform') { movePlatform(name === 'previousPlatform' ? -1 : 1); return; }
       if (name === 'view') { changeView(); return; }
       if (name === 'turn') { const node = cardNodes.get(gameId); if (node) { node._interacted = true; node._viewer?.toggleSide(); } return; }
-      if (name === 'up' || name === 'down') { zone = name === 'up' ? 'games' : 'platforms'; focusCurrent(); return; }
+      if (name === 'up' || name === 'down') {
+        const next = name === 'up' ? 'games' : 'platforms';
+        if (next !== zone) sounds?.play('move');
+        zone = next; focusCurrent(); return;
+      }
       if (name === 'left' || name === 'right') { (zone === 'platforms' ? movePlatform : moveGame)(name === 'left' ? -1 : 1); return; }
       if (name === 'accept') {
         const focused = document.activeElement;
         if (focused?.tagName === 'BUTTON' && !focused.classList.contains('sofa-card') && !focused.classList.contains('sofa-platform')) focused.click();
-        else if (zone === 'platforms') { zone = 'games'; focusCurrent(); }
+        else if (zone === 'platforms') { sounds?.play('accept'); zone = 'games'; focusCurrent(); }
         else void launch();
       }
     }
@@ -846,6 +859,7 @@
     }
     async function open(initial = {}) {
       if (active) return;
+      sounds?.unlock();
       opener = document.activeElement; active = true; const token = ++generation;
       lastRailNavigation = -Infinity; railScrollTarget = null;
       platformPreviewAt = 0;
@@ -865,6 +879,8 @@
     }
     function close() {
       if (!active) return;
+      sounds?.play('back');
+      sounds?.close();
       options.onSelection?.(null);
       closeBoxMenu();closeManual();
       stopRailDrag(); railDragged = false;
@@ -883,6 +899,7 @@
     }
     window.addEventListener('keydown', event => {
       if (!active || topDialog() !== dialog || event.defaultPrevented || event.isComposing) return;
+      sounds?.unlock();
       if(boxMenu&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeBoxMenu(true);return;}
       if (event.key === 'Escape' || event.key === 'F11') { event.preventDefault(); event.stopImmediatePropagation(); close(); return; }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); event.stopImmediatePropagation(); search.focus(); return; }
@@ -898,6 +915,7 @@
       }
     }, true);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    dialog.addEventListener('pointerdown', () => sounds?.unlock(), { passive: true });
     dialog.addEventListener('close', () => { if (active && !dialog.open) close(); });
     dialog.addEventListener('contextmenu', event => { event.preventDefault();event.stopPropagation();showBoxMenu(event,event.target.closest?.('.sofa-card')); }, true);
     dialog.addEventListener('pointerdown',event=>{if(boxMenu&&!boxMenu.contains(event.target))closeBoxMenu();},true);
