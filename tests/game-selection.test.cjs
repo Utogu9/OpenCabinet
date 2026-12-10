@@ -123,7 +123,8 @@ function library(options = {}) {
   };
   const doubleClick = (id, modifiers = {}) => get("games-grid").children
     .find((item) => Number(item.dataset.gameId) === id).handlers.dblclick(modifiers);
-  return { get, click, doubleClick, rightClick, selected, evaluate, calls, confirmations,
+  const menuKey = key => documentHandlers.keydown({ key, preventDefault() {} });
+  return { get, click, doubleClick, rightClick, selected, evaluate, calls, confirmations, menuKey,
     confirm: (value) => { confirmed = value; }, reject: () => { rejectDelete = true; } };
 }
 
@@ -534,31 +535,50 @@ test("Open emulator targets one emulated game and is unavailable for stores, dir
   }
 });
 
-test("File location targets the clicked game and is hidden for multiple games", async () => {
+test("The Open submenu keeps file locations tied to the clicked game and is hidden for multiple games", async () => {
   const app = library({ handlers: { open_game_files: () => {} } });
+  const folders = app.get("context-folder-menu");
+  const trigger = app.get("context-open-folders");
+  app.get("game-context-menu").getBoundingClientRect = () => ({ left: 100, right: 300 });
   app.rightClick(3);
-  assert.equal(app.get("context-open-game-files").classList.contains("hidden"), false);
+  assert.equal(folders.classList.contains("hidden"), true);
+  trigger.handlers.pointerenter({ pointerType: "mouse" });
+  assert.equal(folders.classList.contains("hidden"), false);
+  assert.equal(folders.style.left, "300px");
+  app.get("game-context-menu").getBoundingClientRect = () => ({ left: 580, right: 780 });
+  trigger.focus();
+  app.menuKey("ArrowRight");
+  assert.equal(folders.style.left, "400px");
+  assert.equal(app.evaluate('document.activeElement === document.getElementById("context-open-game-files")'), true);
+  assert.equal(trigger.attributes["aria-expanded"], "true");
+  app.menuKey("Escape");
+  assert.equal(folders.classList.contains("hidden"), true);
+  assert.equal(app.get("game-context-menu").classList.contains("hidden"), false);
+  assert.equal(app.evaluate('document.activeElement === document.getElementById("context-open-folders")'), true);
+  trigger.handlers.click();
   await app.get("context-open-game-files").handlers.click();
   assert.equal(app.calls.at(-1).command, "open_game_files");
   assert.equal(app.calls.at(-1).args.id, 3);
   assert.equal(app.get("game-context-menu").classList.contains("hidden"), true);
   app.click(4, { ctrlKey: true }); app.rightClick(4);
-  assert.equal(app.get("context-open-game-files").classList.contains("hidden"), true);
+  assert.equal(trigger.classList.contains("hidden"), true);
+  assert.equal(folders.classList.contains("hidden"), true);
 });
 
 test("Media folder menu actions target the clicked game and are hidden for multiple games", async () => {
   const app = library({ handlers: { open_game_folder: () => {} } });
   for (const [button, kind] of [["context-open-images", "images"], ["context-open-manuals", "manuals"]]) {
     app.rightClick(2);
-    assert.equal(app.get(button).classList.contains("hidden"), false);
+    app.get("context-open-folders").handlers.click();
+    assert.equal(app.get("context-folder-menu").classList.contains("hidden"), false);
     await app.get(button).handlers.click();
     assert.equal(app.get("game-context-menu").classList.contains("hidden"), true);
     assert.equal(app.calls.at(-1).command, "open_game_folder");
     assert.equal(app.calls.at(-1).args.id, 2); assert.equal(app.calls.at(-1).args.kind, kind);
   }
   app.click(4, { ctrlKey: true }); app.rightClick(4);
-  assert.equal(app.get("context-open-images").classList.contains("hidden"), true);
-  assert.equal(app.get("context-open-manuals").classList.contains("hidden"), true);
+  assert.equal(app.get("context-open-folders").classList.contains("hidden"), true);
+  assert.equal(app.get("context-folder-menu").classList.contains("hidden"), true);
 });
 
 test("Sidebar deletion targets only the displayed game, and cancellation or failure keeps it", async () => {

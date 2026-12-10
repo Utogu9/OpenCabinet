@@ -1207,14 +1207,18 @@
       <button class="dropdown-item" id="context-session-history" type="button" role="menuitem" tabindex="-1"><span aria-hidden="true"><span class="ui-icon" data-icon="history" aria-hidden="true"></span></span> <span data-i18n="sessions.open"></span></button>
       <button class="dropdown-item" id="context-open-emulator" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.b3a8ed7ae3"></span></button>
       <button class="dropdown-item" id="context-create-shortcut" type="button" role="menuitem" tabindex="-1"><span class="ui-icon" data-icon="external-link" aria-hidden="true"></span> <span data-i18n="shortcuts.create"></span></button>
-      <button class="dropdown-item" id="context-open-game-files" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.339fbb2a97"></span></button>
-      <button class="dropdown-item" id="context-open-images" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.4fe8c2a22f"></span></button>
-      <button class="dropdown-item" id="context-open-manuals" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.5bedcd421f"></span></button>
+      <button class="dropdown-item context-submenu-trigger" id="context-open-folders" type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="false" aria-controls="context-folder-menu"><span class="ui-icon" data-icon="folder-open" aria-hidden="true"></span><span data-i18n="library.openFolders"></span><span class="ui-icon context-submenu-arrow" data-icon="chevron-right" aria-hidden="true"></span></button>
       <button class="dropdown-item hidden" id="context-delete-games" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.79ee14b77a"></span></button>
       <button class="dropdown-item hidden" id="context-merge-discs" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.e4998f3861"></span></button>
       <button class="dropdown-item hidden" id="context-merge-regions" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.e7f0211399"></span></button>
       <button class="dropdown-item hidden" id="context-merge-recomp" type="button" role="menuitem" tabindex="-1"><span aria-hidden="true"><span class="ui-icon" data-icon="link" aria-hidden="true"></span></span> <span data-i18n="recomp.merge"></span></button>
       <button class="dropdown-item hidden" id="context-download-images" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.6b39d242e1"></span></button>
+    </div>
+
+    <div class="game-context-menu hidden" id="context-folder-menu" role="menu" aria-labelledby="context-open-folders">
+      <button class="dropdown-item" id="context-open-game-files" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.339fbb2a97"></span></button>
+      <button class="dropdown-item" id="context-open-images" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.4fe8c2a22f"></span></button>
+      <button class="dropdown-item" id="context-open-manuals" type="button" role="menuitem" tabindex="-1"><span data-i18n="msg.5bedcd421f"></span></button>
     </div>
 
     <div class="game-context-menu hidden" id="platform-context-menu" role="menu" aria-label="" data-i18n-aria-label="msg.26f36f6d6e">

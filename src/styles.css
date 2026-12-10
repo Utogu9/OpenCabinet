@@ -223,6 +223,9 @@ input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
 }
 
+.context-submenu-arrow { margin-left: auto; }
+.context-submenu-trigger.opens-left .context-submenu-arrow { transform: rotate(180deg); }
+.context-submenu-trigger[aria-expanded="true"],
 .game-context-menu .dropdown-item:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: -2px;

@@ -4,6 +4,7 @@
     "name": "English (United States)"
   },
   "messages": {
+    "library.openFolders": "Open…",
     "sofa.sounds.enabled": "Couch Mode navigation sounds",
     "sofa.sounds.volume": "Navigation sound volume",
     "launch.unrecorded": "Play without recording statistics",

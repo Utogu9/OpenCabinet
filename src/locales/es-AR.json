@@ -4,6 +4,7 @@
     "name": "Español (Argentina)"
   },
   "messages": {
+    "library.openFolders": "Abrir…",
     "sofa.sounds.enabled": "Sonidos de navegación en modo sofá",
     "sofa.sounds.volume": "Volumen de navegación",
     "launch.unrecorded": "Ejecutar sin registrar estadísticas",
