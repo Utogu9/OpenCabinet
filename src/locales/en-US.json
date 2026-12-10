@@ -4,6 +4,13 @@
     "name": "English (United States)"
   },
   "messages": {
+    "tray.closeToTray": "Keep OpenCabinet in the system tray when the window closes",
+    "tray.help": "Use the tray icon to reopen the window, launch recent games, control music, or quit OpenCabinet.",
+    "tray.show": "Open OpenCabinet",
+    "tray.recent": "Recent games",
+    "tray.toggle": "Play or pause",
+    "tray.quit": "Quit OpenCabinet",
+    "tray.failed": "Could not enable the system tray: {0}",
     "actions.title": "Search actions and games",
     "actions.placeholder": "Search a game, action or setting…",
     "actions.resultsLabel": "Actions and games",

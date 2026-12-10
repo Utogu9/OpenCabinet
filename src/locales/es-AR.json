@@ -4,6 +4,13 @@
     "name": "Español (Argentina)"
   },
   "messages": {
+    "tray.closeToTray": "Mantener OpenCabinet en la bandeja al cerrar la ventana",
+    "tray.help": "Desde el icono de la bandeja podés abrir la ventana, jugar títulos recientes, controlar la música o salir de OpenCabinet.",
+    "tray.show": "Abrir OpenCabinet",
+    "tray.recent": "Juegos recientes",
+    "tray.toggle": "Reproducir o pausar",
+    "tray.quit": "Salir de OpenCabinet",
+    "tray.failed": "No se pudo activar la bandeja del sistema: {0}",
     "actions.title": "Buscar acciones y juegos",
     "actions.placeholder": "Buscá un juego, una acción o una opción…",
     "actions.resultsLabel": "Acciones y juegos",

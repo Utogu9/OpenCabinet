@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager};
 mod playtime;
+mod system_tray;
 mod metadata;
 mod catalog_compat;
 mod profile_compat;
@@ -2743,6 +2744,7 @@ pub fn run() {
     }
     tauri::Builder::default()
         .manage(PlayTracker::default())
+        .manage(system_tray::TrayState::default())
         .manage(game_shortcuts::Requests::new(startup_request))
         .manage(launch_screen::LaunchScreen::default())
         .manage(metadata::MetadataJobs::default())
@@ -2773,7 +2775,13 @@ pub fn run() {
             game_shortcuts::start(app.handle().clone());
             Ok(())
         })
+        .on_menu_event(system_tray::menu_event)
         .on_window_event(|window,event| {
+            if window.label()=="main" {
+                if let tauri::WindowEvent::CloseRequested{api,..}=event {
+                    if system_tray::hide_on_close(window) { api.prevent_close(); }
+                }
+            }
             if window.label()=="main" && matches!(event,tauri::WindowEvent::Destroyed) {
                 // A cached hidden launch window must not keep the app alive.
                 if let Some(overlay)=window.app_handle().get_webview_window("launch-screen") {let _=overlay.destroy();}
@@ -2785,6 +2793,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            system_tray::set_system_tray,
+            system_tray::update_tray_menu,
             maintenance::get_storage_usage,
             maintenance::clear_thumbnail_cache,
             maintenance::open_retained_collection,

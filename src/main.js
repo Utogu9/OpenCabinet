@@ -1,5 +1,6 @@
 let appFeatures = null;
 let actionSearch = null;
+let trayReady = false, traySnapshot = '';
 let libraryPlay = null;
 let gameShortcuts=null;
 let soundtrackPlayer=null;
@@ -148,7 +149,7 @@ let manualCoverCache = null;
 const isJewelManualGame = game => !!window.OpenCabinet3D?.jewelFamily(game?.platform);
 const pauseManualPrefetchForScroll=()=>manualCoverCache?.pauseForScroll();
 const PREFERENCES_KEY = "opencabinet.preferences";
-const DEFAULT_PREFERENCES = { autoplayOST:false, language: globalThis.OpenCabinetI18n.defaultLocale, maxCachedCovers: 400, cacheMode: "disk", cacheDirectory: "", startMaximized: true, coversOnly: false, timeFormat: "24h", releaseDateFormat: "DD-MM-YYYY", autoUpdateCatalog: true, defaultRegion: "North America", combineRegionStatistics: true, useCatalogTitles: true, useSerialMatching: true, launchScreen:globalThis.OpenCabinetLaunchScreen?.defaults, couchControls:globalThis.OpenCabinetController?.defaults };
+const DEFAULT_PREFERENCES = { autoplayOST:false, language: globalThis.OpenCabinetI18n.defaultLocale, maxCachedCovers: 400, cacheMode: "disk", cacheDirectory: "", startMaximized: true, closeToTray: false, coversOnly: false, timeFormat: "24h", releaseDateFormat: "DD-MM-YYYY", autoUpdateCatalog: true, defaultRegion: "North America", combineRegionStatistics: true, useCatalogTitles: true, useSerialMatching: true, launchScreen:globalThis.OpenCabinetLaunchScreen?.defaults, couchControls:globalThis.OpenCabinetController?.defaults };
 
 function canonicalImportRegion(value) {
   const aliases={u:'North America',us:'North America',usa:'North America','north america':'North America',e:'Europe',eu:'Europe',eur:'Europe',europe:'Europe',european:'Europe',pal:'Europe',j:'Japan',jp:'Japan',jpn:'Japan',jap:'Japan',japan:'Japan',w:'World',world:'World',worldwide:'World',all:'World',asia:'Asia',as:'Asia',korea:'Korea',kr:'Korea',kor:'Korea',australia:'Australia',au:'Australia',aus:'Australia',brazil:'Brazil',br:'Brazil',spain:'Spain',france:'France',germany:'Germany',italy:'Italy'};
@@ -183,6 +184,7 @@ function readPreferences() {
       cacheMode: saved?.cacheMode === "ram" ? "ram" : "disk",
       cacheDirectory: typeof saved?.cacheDirectory === "string" ? saved.cacheDirectory : "",
       startMaximized: typeof saved?.startMaximized === "boolean" ? saved.startMaximized : DEFAULT_PREFERENCES.startMaximized,
+      closeToTray: saved?.closeToTray === true,
       coversOnly: typeof saved?.coversOnly === "boolean" ? saved.coversOnly : DEFAULT_PREFERENCES.coversOnly,
       timeFormat: ["12h", "24h"].includes(saved?.timeFormat) ? saved.timeFormat : DEFAULT_PREFERENCES.timeFormat,
       releaseDateFormat: ["DD-MM-YYYY","MM-DD-YYYY","YYYY-MM-DD"].includes(saved?.releaseDateFormat) ? saved.releaseDateFormat : DEFAULT_PREFERENCES.releaseDateFormat,
@@ -200,6 +202,7 @@ function readPreferences() {
 }
 
 function setupPreferences() {
+  const closeToTray = document.getElementById("preference-close-to-tray");
   const languageSelect = document.getElementById("preference-language");
   languageSelect.replaceChildren();
   globalThis.OpenCabinetI18n.languages.forEach(language => {
@@ -331,7 +334,7 @@ function setupPreferences() {
     cacheMode.disabled = cacheBrowse.disabled = cacheReset.disabled = busy;
     cacheDirectory.value = draftCacheDirectory || (location ? `${location.active_directory.replace(/[\\/]$/, "")}/cache` : globalThis.OpenCabinetI18n.t("msg.efe5f1e8d3"));
     document.getElementById("preference-cache-disk-options").classList.toggle("hidden", cacheMode.value !== "disk");
-    startMaximized.disabled = coversOnly.disabled = busy;
+    closeToTray.disabled = startMaximized.disabled = coversOnly.disabled = busy;
     launchScreenEditor?.sync(busy);
     controllerEditor?.sync(busy);
     timeFormat.disabled = busy;
@@ -375,6 +378,7 @@ function setupPreferences() {
     cacheMode.value = preferences.cacheMode;
     draftCacheDirectory = preferences.cacheDirectory;
     startMaximized.checked = preferences.startMaximized;
+    closeToTray.checked = preferences.closeToTray;
     coversOnly.checked = preferences.coversOnly;autoplayOST.checked=preferences.autoplayOST;
     languageSelect.value = preferences.language;
     combineRegions.checked = preferences.combineRegionStatistics;
@@ -446,14 +450,14 @@ function setupPreferences() {
   });
   metadataReset.addEventListener('click',()=>{if(!saving&&!choosing){draftCatalog=null;update();}});
   cacheReset.addEventListener("click", () => { draftCacheDirectory = ""; update(); });
-  const resetKeys={startup:['language','startMaximized'],library:['coversOnly','combineRegionStatistics','timeFormat','releaseDateFormat','autoplayOST'],
+  const resetKeys={startup:['language','startMaximized','closeToTray'],library:['coversOnly','combineRegionStatistics','timeFormat','releaseDateFormat','autoplayOST'],
     launch:['launchScreen'],controller:['couchControls'],metadata:['useCatalogTitles','useSerialMatching','autoUpdateCatalog','defaultRegion'],
     data:['maxCachedCovers','cacheMode','cacheDirectory']};
   const sectionTitles={startup:'msg.58fcc9468f',library:'msg.c9169c12cb',launch:'launchScreen.title',controller:'controller.title',metadata:'source.title',
     data:'msg.cf6371762e',backups:'backup.title',themes:'themes.title','theme-editor':'themes.editor',profiles:'profiles.title',achievements:'ra.service',storage:'maintenance.storage'};
   function resetFields(scope){
     const keys=scope==='all'?Object.values(resetKeys).flat():resetKeys[scope]||[];
-    const fields={language:languageSelect,startMaximized,coversOnly,autoplayOST,combineRegionStatistics:combineRegions,timeFormat,releaseDateFormat,
+    const fields={language:languageSelect,startMaximized,closeToTray,coversOnly,autoplayOST,combineRegionStatistics:combineRegions,timeFormat,releaseDateFormat,
       useCatalogTitles:catalogTitles,useSerialMatching:serialMatching,autoUpdateCatalog,defaultRegion,maxCachedCovers:input,cacheMode};
     for(const key of keys){
       if(key==='launchScreen')launchScreenEditor?.load(DEFAULT_PREFERENCES.launchScreen);
@@ -508,7 +512,7 @@ function setupPreferences() {
     if (["profiles", "achievements", "themes", "theme-editor"].includes(preferenceCategory)) return;
     if (preferenceCategory === "backups") { await backupsPanel?.saveSettings(); return; }
     const draft={...preferences,autoplayOST:autoplayOST.checked,language:languageSelect.value,maxCachedCovers:Number(input.value),cacheMode:cacheMode.value==='ram'?'ram':'disk',cacheDirectory:draftCacheDirectory,
-      startMaximized:startMaximized.checked,coversOnly:coversOnly.checked,timeFormat:timeFormat.value,releaseDateFormat:releaseDateFormat.value,
+      startMaximized:startMaximized.checked,closeToTray:closeToTray.checked,coversOnly:coversOnly.checked,timeFormat:timeFormat.value,releaseDateFormat:releaseDateFormat.value,
       autoUpdateCatalog:autoUpdateCatalog.checked,defaultRegion:canonicalImportRegion(defaultRegion.value)||DEFAULT_PREFERENCES.defaultRegion,
       combineRegionStatistics:combineRegions.checked,useCatalogTitles:catalogTitles.checked,useSerialMatching:serialMatching.checked,
       launchScreen:launchScreenEditor?.read()||preferences.launchScreen,couchControls:controllerEditor?.read()||preferences.couchControls};
@@ -583,6 +587,7 @@ function setupPreferences() {
       const serialMatchingChanged=next.useSerialMatching!==preferences.useSerialMatching;
       // Native matching reads this snapshot too: publish it before accepting the change.
       if(serialMatchingChanged)await invoke("save_backup_preferences",{preferences:next});
+      if (next.closeToTray !== preferences.closeToTray) await configureSystemTray(next.closeToTray);
       preferences = next;soundtrackPlayer?.preferencesChanged();
       if(!serialMatchingChanged)void invoke("save_backup_preferences", { preferences }).catch(reason => console.error(reason));
       allGames.forEach(projectRegionalStatistics);
@@ -616,6 +621,7 @@ function setupPreferences() {
     if (draftDirectory !== location.pending_directory || Number(input.value) !== preferences.maxCachedCovers
       || cacheMode.value !== preferences.cacheMode || draftCacheDirectory !== preferences.cacheDirectory
       || startMaximized.checked !== preferences.startMaximized || coversOnly.checked !== preferences.coversOnly
+      || closeToTray.checked !== preferences.closeToTray
       || timeFormat.value !== preferences.timeFormat
       || autoplayOST.checked !== preferences.autoplayOST
       || releaseDateFormat.value !== preferences.releaseDateFormat || autoUpdateCatalog.checked !== preferences.autoUpdateCatalog
@@ -2243,6 +2249,7 @@ function applyPlayStatistics(stats) {
   const contextPlay = document.getElementById("context-play-game");
   if (Number(contextPlay.dataset.gameId) === game.id) contextPlay.disabled = Boolean(game.is_running);
   sofaMode?.updateStatistics(game);
+  if (trayReady) updateTrayMenu();
 }
 
 async function setupPlayStatistics() {
@@ -4465,6 +4472,7 @@ function applyLibraryFilters() {
   );
   renderGames(filtered);
   actionSearch?.refresh();
+  if (trayReady) updateTrayMenu();
 }
 
 function setupSearch() {
@@ -6251,6 +6259,47 @@ function setupMenuBarAndModal() {
   }
 }
 
+function updateTrayMenu() {
+  const playedAt = game => game.combined_statistics?.last_played ?? game.last_played;
+  const games = allGames.filter(game => playedAt(game))
+    .sort((a, b) => playedAt(b).localeCompare(playedAt(a))).slice(0, 5)
+    .map(({ id, title }) => ({ id, title }));
+  const soundtrackAvailable = !!soundtrackPlayer && !document.getElementById('ost-toggle').disabled;
+  const payload = { games, soundtrackAvailable };
+  const snapshot = JSON.stringify(payload);
+  if (snapshot === traySnapshot) return;
+  traySnapshot = snapshot;
+  void invoke('update_tray_menu', payload).catch(error => {
+    if (traySnapshot === snapshot) traySnapshot = '';
+    console.error(error);
+  });
+}
+
+async function configureSystemTray(enabled) {
+  await invoke('set_system_tray', { enabled });
+  trayReady = enabled;
+  traySnapshot = '';
+  if (enabled) updateTrayMenu();
+}
+
+async function setupSystemTray() {
+  const listen = (name, handler) => window.__TAURI__.event.listen(name, ({ payload }) => handler(payload));
+  const stopGames = await listen('tray-recent-game', id => {
+    const game = allGames.find(item => item.id === id);
+    if (game && !sofaMode?.active && !document.querySelector('dialog[open], .modal-overlay:not(.hidden)')) {
+      void launchGame(id, game.title);
+    }
+  });
+  const stopMusic = await listen('tray-soundtrack', action => {
+    const buttonId = { 'tray-toggle': 'ost-toggle', 'tray-previous': 'ost-prev', 'tray-next': 'ost-next' }[action];
+    if (buttonId && soundtrackPlayer) document.getElementById(buttonId)?.click();
+  });
+  const observer = new MutationObserver(() => { if (trayReady) updateTrayMenu(); });
+  observer.observe(document.getElementById('ost-toggle'), { attributes: true, attributeFilter: ['disabled'] });
+  window.addEventListener('beforeunload', () => { stopGames(); stopMusic(); observer.disconnect(); }, { once: true });
+  if (preferences.closeToTray) await configureSystemTray(true);
+}
+
 // --- Barra de título integrada ---
 async function setupTitlebar() {
   const appWindow = window.__TAURI__.window.getCurrentWindow();
@@ -6549,6 +6598,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   await setupTitlebar();
   await setupPlayStatistics();
   await loading;
+  void setupSystemTray().catch(error => showToast(globalThis.OpenCabinetI18n.t('tray.failed', error), true));
   void invoke('get_user_profiles').then(data=>{document.getElementById('active-user-profile').textContent=' · '+data.profiles.find(profile=>profile.id===data.active)?.name;}).catch(console.error);
   gameShortcuts=globalThis.OpenCabinetShortcuts?.create({invoke,listen:(...args)=>window.__TAURI__.event.listen(...args),games:()=>allGames,
     images:displayGameImages,toUrl:imageSource,showToast,launch:game=>launchGame(game.id,game.title),
