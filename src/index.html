@@ -35,6 +35,7 @@
             <span><span class="ui-icon" data-icon="folder-open" aria-hidden="true"></span></span> <span data-i18n="msg.4f57902244"></span>
           </button>
           <button class="dropdown-item" id="btn-playlists" type="button"><span class="ui-icon" data-icon="folders" aria-hidden="true"></span><span data-i18n="playlists.title"></span></button>
+          <button class="dropdown-item" id="btn-action-search" type="button" aria-keyshortcuts="Control+k Meta+k"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><span data-i18n="actions.title"></span><kbd class="action-search-shortcut">Ctrl+K</kbd></button>
           <button class="dropdown-item" id="btn-random-game" type="button"><span class="ui-icon" data-icon="dice-5" aria-hidden="true"></span><span data-i18n="random.title"></span></button>
           <button class="dropdown-item" id="btn-library-dashboard" type="button"><span class="ui-icon" data-icon="history" aria-hidden="true"></span><span data-i18n="insights.title"></span></button>
           <button class="dropdown-item" id="btn-library-report" type="button"><span class="ui-icon" data-icon="triangle-alert" aria-hidden="true"></span><span data-i18n="report.title"></span></button>
@@ -1579,6 +1580,13 @@
         <div class="form-actions"><button class="secondary-btn" value="cancel" data-i18n="backup.cancel"></button><button class="primary-btn" value="restore" data-i18n="backup.restore"></button></div>
       </form>
     </dialog>
+    <dialog id="action-search-dialog" class="confirmation-dialog action-search-dialog" aria-labelledby="action-search-title">
+      <header class="action-search-header"><h2 id="action-search-title" data-i18n="actions.title"></h2><button id="btn-close-action-search" class="close-btn" type="button" data-i18n-aria-label="msg.02308736f4">&times;</button></header>
+      <input id="action-search-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="action-search-results" aria-describedby="action-search-help" data-i18n-aria-label="actions.title" data-i18n-placeholder="actions.placeholder" autocomplete="off" spellcheck="false" autofocus>
+      <div id="action-search-results" class="action-search-results" role="listbox" data-i18n-aria-label="actions.resultsLabel"></div>
+      <p id="action-search-status" class="action-search-status" role="status" aria-live="polite"></p>
+      <p id="action-search-help" class="action-search-help" data-i18n="actions.help"></p>
+    </dialog>
     <dialog id="keyboard-shortcuts-dialog" class="confirmation-dialog keyboard-shortcuts-dialog" aria-labelledby="keyboard-shortcuts-title">
       <form method="dialog" class="modal-body">
         <h2 id="keyboard-shortcuts-title" tabindex="-1" autofocus data-i18n="keyboard.title"></h2>
@@ -1595,6 +1603,7 @@
           <dt><kbd>Ctrl+A</kbd></dt><dd data-i18n="keyboard.select_all"></dd>
           <dt><kbd>Shift+F10</kbd></dt><dd data-i18n="keyboard.context"></dd>
           <dt><kbd>Ctrl+F</kbd></dt><dd data-i18n="keyboard.search"></dd>
+          <dt><kbd>Ctrl+K</kbd></dt><dd data-i18n="actions.title"></dd>
           <dt><kbd>Ctrl+I</kbd></dt><dd data-i18n="keyboard.import"></dd>
           <dt><kbd>Ctrl+,</kbd></dt><dd data-i18n="keyboard.preferences"></dd>
           <dt><kbd>F6 / Shift+F6</kbd></dt><dd data-i18n="keyboard.regions"></dd>
@@ -1674,6 +1683,7 @@
     <script src="game-regions.js"></script>
     <script src="game-order.js"></script>
     <script src="keyboard-navigation.js"></script>
+    <script src="action-search.js"></script>
     <script src="platform-runtime.js"></script>
     <script src="sofa-mode.js"></script>
     <script type="module" src="main.js"></script>

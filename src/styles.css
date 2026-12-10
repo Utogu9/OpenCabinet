@@ -3204,6 +3204,25 @@ html[data-theme-music-player="hidden"] #ost-sidebar {display:none!important;}
 .ui-icon[data-icon="picture-in-picture-2"] { --ui-icon: url("assets/icons/picture-in-picture-2.svg"); }
 .ui-icon[data-icon="panel-right"] { --ui-icon: url("assets/icons/panel-right.svg"); }
 
+/* Command search follows the active theme and keeps results in one scroll area. */
+.action-search-shortcut { margin-left:auto; font-size:.75rem; color:var(--text-muted); }
+.confirmation-dialog.action-search-dialog { width:min(680px,calc(100vw - 32px)); max-width:680px; max-height:calc(100vh - 40px); padding:20px; overflow:hidden; }
+.action-search-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
+.action-search-header h2 { margin:0; font-size:1.1rem; }
+.action-search-header .close-btn { position:static; flex:none; }
+#action-search-input { display:block; width:100%; box-sizing:border-box; border:1px solid var(--border-color); border-radius:8px; padding:12px; background:var(--card-bg); color:var(--text-main); font:inherit; }
+.action-search-results { max-height:min(440px,calc(100vh - 255px)); overflow-y:auto; margin-top:12px; overscroll-behavior:contain; }
+.action-search-result { display:flex; align-items:center; gap:12px; width:100%; padding:11px 12px; border:1px solid transparent; border-radius:8px; color:var(--text-main); background:transparent; text-align:left; cursor:pointer; }
+.action-search-result[aria-selected="true"],.action-search-result:hover { background:var(--accent-soft); border-color:var(--accent-border); }
+.action-search-result > .ui-icon { flex:none; }
+.action-search-result-text { display:flex; flex:1; flex-direction:column; min-width:0; gap:4px; }
+.action-search-result-text strong,.action-search-result-text > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.action-search-result-text strong { font-weight:500; }
+.action-search-result-text > span,.action-search-kind,.action-search-status,.action-search-help { color:var(--text-muted); font-size:.78rem; }
+.action-search-kind { flex:none; }
+.action-search-status { margin:12px 0 0; }
+.action-search-help { margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border-color); line-height:1.5; }
+
 /* RetroAchievements uses the same reorderable detail section as other game panels. */
 .ra-header,.ra-actions { display:flex; align-items:center; gap:8px; }
 .ra-header { justify-content:space-between; margin-bottom:12px; }

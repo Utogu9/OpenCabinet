@@ -1,4 +1,5 @@
 let appFeatures = null;
+let actionSearch = null;
 let libraryPlay = null;
 let gameShortcuts=null;
 let soundtrackPlayer=null;
@@ -4463,6 +4464,7 @@ function applyLibraryFilters() {
     (game.title.toLowerCase().includes(query) || game.platform.toLowerCase().includes(query)),
   );
   renderGames(filtered);
+  actionSearch?.refresh();
 }
 
 function setupSearch() {
@@ -6378,6 +6380,59 @@ function setupSofaMode() {
   });
 }
 
+function setupActionSearch() {
+  if (!window.OpenCabinetActionSearch) return;
+  const t = (...args) => globalThis.OpenCabinetI18n.t(...args);
+  const label = element => element?.textContent.trim() || '';
+  function revealGame(id) {
+    const game = allGames.find(item => item.id === id);
+    if (!game) return;
+    document.getElementById('search-input').value = '';
+    selectedLibraryGroup = null; selectedPlatform = game.platform;
+    libraryGrouping = 'platform'; document.getElementById('library-grouping').value = 'platform';
+    renderPlatformFilters(); applyLibraryFilters(); selectGame(id);
+    const card = document.querySelector(`.game-card[data-game-id="${id}"]`);
+    card?.focus({ preventScroll: true }); card?.scrollIntoView({ block: 'nearest' });
+  }
+  actionSearch = window.OpenCabinetActionSearch.create({ document,
+    isBlocked: () => !!sofaMode?.active || !!launchPresentation?.active,
+    onError: error => showToast(String(error), true),
+    getEntries: () => {
+      const entries = [];
+      for (const [id, icon] of [['btn-scan-roms','folder-open'], ['btn-open-preferences','settings'],
+        ['btn-open-emulators','joystick'], ['btn-open-platforms','gamepad-2'], ['btn-library-categories','folders'],
+        ['btn-playlists','folders'], ['btn-random-game','dice-5'], ['btn-library-dashboard','history'],
+        ['btn-library-report','triangle-alert'], ['btn-pending-imports','download'], ['btn-sofa-mode','maximize'],
+        ['btn-open-profiles','globe'], ['btn-open-about','file-text'], ['btn-keyboard-shortcuts','gamepad-2']]) {
+        const button = document.getElementById(id);
+        if (button && !button.disabled) entries.push({ id, title: label(button), detail: t('actions.kind.action'), icon,
+          kind: 'action', run: () => button.click() });
+      }
+      for (const section of ['startup','library','launch','controller','achievements','themes','metadata','data','storage','backups']) {
+        const tab = document.getElementById(`preferences-tab-${section}`);
+        if (tab) entries.push({ id: `preferences:${section}`, title: label(tab), detail: label(document.getElementById('btn-open-preferences')),
+          keywords: t(`actions.keywords.${section}`), icon: 'settings', kind: 'action', run: () => {
+            document.getElementById('btn-open-preferences').click(); tab.click(); tab.focus();
+          } });
+      }
+      const selected = allGames.find(game => game.id === selectedGameId);
+      if (selected) {
+        entries.push({ id: 'selected:edit', title: t('actions.edit'), detail: `${selected.title} · ${selected.platform}`,
+          icon: 'pencil', kind: 'action', run: () => { revealGame(selected.id); document.getElementById('btn-edit-game').click(); } });
+        entries.push({ id: 'selected:history', title: t('actions.history'), detail: `${selected.title} · ${selected.platform}`,
+          icon: 'history', kind: 'action', run: () => openSessionHistory(selected.id) });
+      }
+      for (const platform of allPlatforms) {
+        entries.push({ id: `scan:${platform.id}`, title: t('actions.scan', platform.name), detail: t('actions.kind.platform'),
+          icon: 'folder-open', kind: 'platform', run: () => startSavedFolderScan(platform) });
+      }
+      for (const game of allGames) entries.push({ id: `game:${game.id}`, title: game.title, detail: game.platform,
+        kind: 'game', icon: 'gamepad-2', run: () => revealGame(game.id) });
+      return entries;
+    },
+  });
+}
+
 // --- Inicialización ---
 function setupDetailsResizer() {
   const panel = document.getElementById("game-details-panel");
@@ -6487,6 +6542,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   // Wire import and menus before any database or recovery work can delay them.
   setupScannerModal();
   setupSofaMode();
+  setupActionSearch();
   window.OpenCabinetKeyboard?.setup({ document, window });
   await languageReady;
   const loading = loadInitialLibrary();
